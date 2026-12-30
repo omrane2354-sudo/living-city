@@ -1,140 +1,87 @@
-# The Living City - Frontend Recruitment Task
+# The Living City — Urban Operations Dashboard
 
-Build a dashboard to monitor and manage a simulated city. The server in this repo runs the simulation. Your job is to display it and let the user manage it.
+A real-time city monitoring and management dashboard built with **React + Vite**, paired with the Living City Node.js simulation server.
 
 ---
 
-## Setup
+## Features
 
-1. Click **"Use this template"** on GitHub to create your own copy of this repository, then clone it.
-2. Start the API server (requires [Node.js](https://nodejs.org) 18 or newer):
-   ```bash
-   cd server
-   npm install
-   npm start
-   ```
-   The API runs at **http://localhost:4000**. Keep this terminal open while you work.
-3. Build your frontend inside the **`client/`** folder.
-4. **Do not modify anything inside `server/`.**
+### Core Dashboard
+- **Real-Time City Polling:** Polls `GET /api/city` every 2 seconds to display live **Traffic**, **Power**, and **Pollution** across all 4 districts (`Residential`, `Commercial`, `Industrial`, and `Green Zone`).
+- **Color-Coded Level Indicators:**
+  - **0–39 (Low):** Green
+  - **40–69 (Medium):** Yellow
+  - **70–100 (High):** Red
+- **Power-Off State:** Districts with `powerOn: false` transition to a dark, desaturated, disabled visual state with a clear `POWER OFF` indicator.
+- **City Summary HUD:** Displays City Happiness (with a dynamic radial gauge), Average Traffic, Average Power, Average Pollution, and active alert count.
+- **District Actions & Feedback:** Every district includes **Add Bus** (`add_bus`), **Plant Trees** (`plant_trees`), and **Power On / Power Off** (`toggle_power`). Buttons are disabled while a request is in flight, server success/error messages appear as toast notifications, and the affected district flashes with a highlight ring on success.
+- **Active Event Alerts & Live Timers:** Districts experiencing a `TRAFFIC_JAM` or `POWER_OUTAGE` display a prominent alert banner with a live elapsed timer computed from `startedAt`.
+- **Event Log:** Polls `GET /api/events?since=<timestamp>` and renders entries newest-first with timestamps and distinct visual styling for `ACTION`, `EVENT`, and `RESOLVED` types, plus type filters.
+- **Connection Loss Recovery:** Displays a sticky **"Connection lost"** banner when the server is unreachable, preserves the last known city state on screen, and automatically retries every 2 seconds until connectivity is restored.
 
-### Rules
+### Bonus Features
+- **Interactive Illustrated & Animated City Map:** Custom SVG/CSS city map with animated vehicles (slowing/flashing during traffic jams), rising industrial smoke, spinning wind turbines, lit/dark building windows based on power state, and a central grid hub.
+- **City Trends Chart:** Interactive SVG area/line chart powered by `GET /api/city/history?limit=30` with metric tabs (`Happiness`, `Pollution`, `Traffic`, `Power`) and hover tooltips.
+- **District Inspector Panel:** Click any district on the map or card header to open a dedicated detail panel with stats, incident resolution hints, and quick actions.
+- **Filter & Sort Controls:** Filter districts by `All`, `Active Events`, or `Power Off`, and sort by Traffic, Pollution, Power, or Name.
+- **Responsive Layout:** Adapts cleanly across desktop, tablet, and mobile viewports.
 
-- React or Next.js is preferred, but you may use plain HTML, CSS, and JavaScript or any other framework. Chart libraries (Chart.js, Recharts, etc.) are allowed.
-- Tip: keep the API URL in one variable, e.g. `const API = "http://localhost:4000"`.
-- To test connection loss, stop the server (Ctrl+C) while your app is running, then start it again.
-- To test how your app handles errors, run `npm run start:chaos` instead of `npm start`. About 10% of requests will then fail with a `500` error.
+---
 
-### Submission
+## Setup & Running Locally
 
-Submit one link to your own public GitHub repository containing the following.
+### Prerequisites
+- [Node.js](https://nodejs.org/) v18 or newer
 
-- **Source code:** Your complete project, with your frontend inside the `client` folder.
-- **README.md:** Setup instructions, your features, and screenshots. You can replace this README.
-- **AI_USE.md:** If you used AI tools, describe where and how you used them.
+### 1. Start the Simulation Server
+```bash
+cd server
+npm install
+npm start
+```
+The API server runs at **http://localhost:4000**.
 
-## API Reference
-
-Base URL: `http://localhost:4000`. All responses are JSON. Errors always look like `{ "error": "message" }`.
-
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/api/city` | All districts and the city summary |
-| GET | `/api/city/history?limit=20` | Last N summary readings, oldest first (max 100) |
-| POST | `/api/districts/:id/action` | Act on one district |
-| GET | `/api/events?since=<timestamp>` | Log entries after the given time, oldest first |
-
-### GET `/api/city`
-
-```json
-{
-  "timestamp": 1730962000000,
-  "districts": [
-    {
-      "id": "industrial",
-      "name": "Industrial",
-      "traffic": 55,
-      "power": 80,
-      "pollution": 78,
-      "powerOn": true,
-      "activeEvent": null
-    }
-  ],
-  "summary": { "avgTraffic": 48, "avgPower": 61, "avgPollution": 44, "happiness": 54 }
-}
+To test error handling in chaos mode (~10% random `500` responses):
+```bash
+npm run start:chaos
 ```
 
-- District ids: `residential`, `commercial`, `industrial` and `green`.
-- All values are whole numbers from 0 to 100.
-- `activeEvent` is `null` or `{ "id": "ev3", "type": "TRAFFIC_JAM", "startedAt": 1730961990000 }`. Its `type` is `TRAFFIC_JAM` or `POWER_OUTAGE`.
-
-### GET `/api/city/history?limit=20`
-
-An array of `{ timestamp, avgTraffic, avgPower, avgPollution, happiness }`, oldest first.
-
-### POST `/api/districts/:id/action`
-
-Example: `POST /api/districts/commercial/action` with body (send header `Content-Type: application/json`):
-
-```json
-{ "action": "add_bus" }
+### 2. Start the Frontend Client
+In a new terminal:
+```bash
+cd client
+npm install
+npm run dev
 ```
+Open the URL printed by Vite (typically **http://localhost:5173**) in your browser.
 
-| Action | Effect |
-|---|---|
-| `add_bus` | Traffic −20 (wears off over time). Fixes a `TRAFFIC_JAM`. |
-| `plant_trees` | Pollution −15 (wears off over time). Not allowed when the district has no power. |
-| `toggle_power` | Turns the district's power off or on. Turning it on fixes a `POWER_OUTAGE`. |
+---
 
-- Success: `200` with `{ "ok": true, "message": "Bus route added to Commercial" }`
-- Failure: `400` with `{ "error": "..." }`. An unknown district returns `404`.
+## Project Structure
 
-### GET `/api/events?since=<timestamp>`
-
-```json
-[
-  { "id": 12, "timestamp": 1730962001000, "type": "ACTION", "message": "Bus route added to Commercial" }
-]
-```
-
-- `type` is `ACTION`, `EVENT` or `RESOLVED`.
-- Without `since`, it returns the latest 50 events.
-- To get only new events, pass the `timestamp` of the newest event you already have.
-
-### Example
-
-```js
-const API = "http://localhost:4000";
-
-const city = await fetch(`${API}/api/city`).then((r) => r.json());
-
-const res = await fetch(`${API}/api/districts/commercial/action`, {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ action: "add_bus" }),
-});
-const result = await res.json(); // { ok, message } or { error }
+```text
+living-city/
+├── server/                 # Unmodified simulation API server (port 4000)
+└── client/                 # React + Vite frontend dashboard
+    ├── index.html
+    ├── package.json
+    ├── vite.config.js
+    └── src/
+        ├── api.js          # API client (API_BASE = http://localhost:4000)
+        ├── utils.js        # Level colors, duration & timestamp formatters
+        ├── App.jsx         # Polling, state management, connection handling
+        ├── index.css       # Dark control-room theme, animations, responsive grid
+        └── components/
+            ├── CitySummary.jsx
+            ├── DistrictCard.jsx
+            ├── DistrictDetailPanel.jsx
+            ├── EventLog.jsx
+            ├── HistoryChart.jsx
+            └── IllustratedMap.jsx
 ```
 
 ---
 
-## Core Requirements
+## Screenshots
 
-1. **City view:** show the 4 districts as cards or a simple grid map, polling `/api/city` every 2 seconds. Each district shows its traffic, power and pollution.
-2. **Level colors:** 0–39 is low (green), 40–69 is medium (yellow) and 70–100 is high (red).
-3. **Power off:** a district with `powerOn: false` should look clearly dark or disabled.
-4. **City summary:** show the averages and the happiness score clearly.
-5. **Actions:** each district has buttons for the 3 actions. After an action succeeds, briefly highlight that district.
-6. **Event alerts:** when a district has an `activeEvent`, mark it clearly on that district's card and show an alert. Show how long the event has been active, using `startedAt`.
-7. **Event log:** newest first, with timestamps, styled differently by type.
-8. **Request handling:** show a loading state on first load, disable buttons while a request is in progress, and show the server's success or error messages.
-9. **Connection handling:** if the server is unreachable, show a "Connection lost" banner, keep the last known data on screen and retry automatically. Remove the banner once the connection is back.
-
-## Bonus
-
-- Line chart of happiness or pollution over time, using `/api/city/history`
-- Filter or sort districts, e.g. to show only districts with active events
-- Click a district to see a detail panel
-- An illustrated or animated map instead of plain cards
-- A responsive or mobile layout
-
-Good luck! 🏙️
+> Add screenshots of your running dashboard here before submitting (e.g., `docs/dashboard.png`).
